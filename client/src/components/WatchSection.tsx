@@ -2,12 +2,14 @@ import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import Player from './Player';
 import AdSlot from './AdSlot';
-import { playerId, playerUrl } from '../lib/player';
 import { useApi } from '../lib/api';
 import { useWatchProgress } from '../hooks/useWatchProgress';
 import type { Detail } from '../types';
 
 interface Episode { episode_number: number; name: string }
+
+const frame =
+  'overflow-hidden rounded-2xl bg-black shadow-2xl shadow-brand-500/10 ring-1 ring-black/10 dark:ring-white/10';
 
 export default function WatchSection({ d }: { d: Detail }) {
   const isTv = d.media_type === 'tv';
@@ -39,7 +41,7 @@ export default function WatchSection({ d }: { d: Detail }) {
 
   const eps = useApi<{ episodes: Episode[] }>(isTv ? `/tv/${d.id}/season/${season}` : null);
   const epCount = eps.data?.episodes.length ?? seasons.find((s) => s.season_number === season)?.episode_count ?? 0;
-
+  const epName = eps.data?.episodes.find((e) => e.episode_number === episode)?.name;
   const hasNext = isTv && (episode < epCount || season < lastSeason);
 
   const play = (s: number, e: number) => {
@@ -48,6 +50,10 @@ export default function WatchSection({ d }: { d: Detail }) {
   };
   const start = () => { setStarted(true); save(meta, isTv ? season : undefined, isTv ? episode : undefined); };
   const next = () => (episode < epCount ? play(season, episode + 1) : play(season + 1, 1));
+  const changeSeason = (s: number) => {
+    setSeason(s); setEpisode(1);
+    if (started) save(meta, s, 1);
+  };
 
   useEffect(() => {
     if (!cinema) return;
@@ -56,75 +62,96 @@ export default function WatchSection({ d }: { d: Detail }) {
     return () => removeEventListener('keydown', fn);
   }, [cinema]);
 
-  const src = playerUrl(d.media_type, playerId(d.id, d.imdb_id), season, episode);
-  const btn = 'rounded-lg bg-zinc-200 px-3 py-1.5 text-sm dark:bg-zinc-800';
+  const side = isTv && !cinema;
 
   return (
     <>
       {cinema && <div className="fixed inset-0 z-40 bg-black/95" onClick={() => setCinema(false)} />}
 
-      <section id="player" className={`relative mx-auto max-w-5xl scroll-mt-16 p-4 ${cinema ? 'z-50' : ''}`}>
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <h2 className={`text-xl font-semibold ${cinema ? 'text-white' : ''}`}>
-            {isTv ? `${title} · T${season} E${episode}` : title}
+      <section id="player" className={`relative mx-auto max-w-7xl scroll-mt-20 px-4 py-8 ${cinema ? 'z-50' : ''}`}>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <h2 className={`flex min-w-0 items-center gap-3 text-2xl font-bold ${cinema ? 'text-white' : ''}`}>
+            <span className="h-7 w-1.5 shrink-0 rounded-full bg-brand-500" />
+            <span className="truncate">
+              {isTv ? `T${season} · E${episode}${epName ? ` — ${epName}` : ''}` : 'Ver ahora'}
+            </span>
           </h2>
-          <button onClick={() => setCinema((c) => !c)} className={btn}>
+          <button onClick={() => setCinema((c) => !c)}
+            className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium transition hover:border-brand-500 hover:text-brand-500 ${
+              cinema ? 'border-white/25 text-white' : 'border-zinc-300 dark:border-white/15'
+            }`}>
             {cinema ? '💡 Salir de Modo Cine' : '🎬 Modo Cine'}
           </button>
         </div>
 
-        {started ? (
-          <Player src={src} title={title} />
-        ) : (
-          <button onClick={start} aria-label="Reproducir"
-            className="relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-lg bg-black"
-            style={d.backdrop_path ? { backgroundImage: `url(https://image.tmdb.org/t/p/w780${d.backdrop_path})`, backgroundSize: 'cover' } : undefined}>
-            <span className="rounded-full bg-red-600 px-6 py-3 text-2xl text-white shadow-lg">▶</span>
-          </button>
-        )}
+        <div className={side ? 'grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]' : 'mx-auto max-w-5xl'}>
+          <div>
+            {started ? (
+              <Player type={d.media_type} tmdbId={d.id} imdbId={d.imdb_id} season={season} episode={episode} title={title} trailerKey={d.trailerKey} />
+            ) : (
+              <button onClick={start} aria-label="Reproducir" className={`group relative block aspect-video w-full ${frame}`}>
+                {d.backdrop_path && (
+                  <img src={`https://image.tmdb.org/t/p/w780${d.backdrop_path}`} alt=""
+                    className="absolute inset-0 h-full w-full object-cover opacity-70 transition duration-500 group-hover:scale-105 group-hover:opacity-90" />
+                )}
+                <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-black/20" />
+                <span className="absolute inset-0 grid place-items-center">
+                  <span className="grid h-20 w-20 place-items-center rounded-full bg-brand-500 pl-1 text-3xl text-white shadow-xl shadow-brand-500/40 transition group-hover:scale-110">
+                    ▶
+                  </span>
+                </span>
+              </button>
+            )}
 
-        {isTv && started && hasNext && (
-          <div className="mt-3 flex justify-end">
-            <button onClick={next} className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white">
-              Siguiente episodio ⏭
-            </button>
+            {isTv && started && hasNext && (
+              <div className="mt-4 flex justify-end">
+                <button onClick={next}
+                  className="rounded-full bg-brand-500 px-6 py-2.5 text-sm font-semibold text-white shadow-lg shadow-brand-500/30 transition hover:bg-brand-600">
+                  Siguiente episodio ⏭
+                </button>
+              </div>
+            )}
           </div>
-        )}
 
-        {!cinema && <AdSlot position="below-player" className="mt-4" />}
+          {side && (
+            <aside className="rounded-2xl border border-zinc-200 bg-zinc-50 p-4 dark:border-white/10 dark:bg-navy-900/60">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <h3 className="font-semibold">Episodios</h3>
+                <select value={season} onChange={(e) => changeSeason(Number(e.target.value))}
+                  className="rounded-full border border-zinc-300 bg-transparent px-3 py-1 text-sm outline-none hover:border-brand-500 dark:border-white/15">
+                  {seasons.map((s) => (
+                    <option key={s.season_number} value={s.season_number} className="text-black">
+                      Temporada {s.season_number}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <ul className="max-h-[26rem] space-y-1.5 overflow-y-auto pr-1">
+                {eps.loading && Array.from({ length: 5 }).map((_, i) => (
+                  <li key={i} className="h-11 animate-pulse rounded-lg bg-zinc-200 dark:bg-navy-800" />
+                ))}
+                {eps.data?.episodes.map((ep) => {
+                  const on = ep.episode_number === episode && started;
+                  return (
+                    <li key={ep.episode_number}>
+                      <button onClick={() => play(season, ep.episode_number)}
+                        className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition ${
+                          on ? 'bg-brand-500 text-white' : 'hover:bg-zinc-200 dark:hover:bg-white/5'
+                        }`}>
+                        <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-bold ${
+                          on ? 'bg-white/20' : 'bg-zinc-200 dark:bg-navy-800'
+                        }`}>{ep.episode_number}</span>
+                        <span className="truncate">{ep.name}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </aside>
+          )}
+        </div>
 
-        {isTv && !cinema && (
-          <div className="mt-4">
-            <select value={season} onChange={(e) => {
-              const s = Number(e.target.value);
-              setSeason(s); setEpisode(1);
-              if (started) save(meta, s, 1);
-            }}
-              className="mb-3 rounded border border-zinc-300 bg-transparent px-2 py-1.5 text-sm dark:border-zinc-700">
-              {seasons.map((s) => (
-                <option key={s.season_number} value={s.season_number} className="text-black">
-                  Temporada {s.season_number}
-                </option>
-              ))}
-            </select>
-
-            <ul className="grid max-h-80 gap-1 overflow-y-auto sm:grid-cols-2">
-              {eps.data?.episodes.map((ep) => (
-                <li key={ep.episode_number}>
-                  <button onClick={() => play(season, ep.episode_number)}
-                    className={`w-full truncate rounded px-3 py-2 text-left text-sm ${
-                      ep.episode_number === episode && started
-                        ? 'bg-red-600 text-white'
-                        : 'bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-900 dark:hover:bg-zinc-800'
-                    }`}>
-                    {ep.episode_number}. {ep.name}
-                  </button>
-                </li>
-              ))}
-              {eps.loading && <li className="text-sm text-zinc-500">Cargando episodios…</li>}
-            </ul>
-          </div>
-        )}
+        {!cinema && <AdSlot position="below-player" className="mt-6" />}
       </section>
     </>
   );

@@ -2,4 +2,14 @@
 @tailwind components;
 @tailwind utilities;
 
-body { @apply bg-white text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100; }
+body { @apply bg-white text-zinc-900 dark:bg-navy-950 dark:text-zinc-100; }
+
+/* Scrollbars discretos (adiós a las barras blancas con flechas) */
+:root { --sb-thumb: #cbd5e1; --sb-thumb-hover: #94a3b8; }
+.dark { --sb-thumb: #24366b; --sb-thumb-hover: #34498f; }
+* { scrollbar-width: thin; scrollbar-color: var(--sb-thumb) transparent; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--sb-thumb); border-radius: 9999px; }
+::-webkit-scrollbar-thumb:hover { background: var(--sb-thumb-hover); }
+::-webkit-scrollbar-button { display: none; }

@@ -1,19 +1,16 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import PosterCard from '../components/PosterCard';
 import { useApi } from '../lib/api';
-import { useDebounce } from '../hooks/useDebounce';
 import type { Genre, Item } from '../types';
 
 const THIS_YEAR = new Date().getFullYear();
 const YEARS = Array.from({ length: THIS_YEAR - 1949 }, (_, i) => THIS_YEAR - i);
-const field = 'rounded border border-zinc-300 bg-transparent px-2 py-1.5 text-sm dark:border-zinc-700';
+const field =
+  'rounded-full border border-zinc-300 bg-transparent px-4 py-1.5 text-sm outline-none transition hover:border-brand-500 focus:border-brand-500 dark:border-white/10';
 
 export default function Search() {
   const [sp, setSp] = useSearchParams();
-  const [text, setText] = useState(sp.get('q') ?? '');
-  const debounced = useDebounce(text, 400);
-
   const q = sp.get('q') ?? '';
   const type = sp.get('type') ?? '';
   const genre = sp.get('genre') ?? '';
@@ -26,11 +23,6 @@ export default function Search() {
     setSp(n, { replace: true });
   };
 
-  useEffect(() => {
-    if (debounced !== q) set('q', debounced.trim().slice(0, 100));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [debounced]);
-
   const mg = useApi<{ genres: Genre[] }>('/genres/movie');
   const tg = useApi<{ genres: Genre[] }>('/genres/tv');
   const genres = useMemo(() => {
@@ -42,11 +34,13 @@ export default function Search() {
   const res = useApi<{ results: Item[] }>(q ? '/search' : null, { q, type, genre, year, rating });
 
   return (
-    <main className="mx-auto max-w-6xl p-4">
-      <input autoFocus value={text} maxLength={100} onChange={(e) => setText(e.target.value)} placeholder="Buscar películas y series…"
-        className={`${field} w-full py-2 text-base`} />
+    <main className="mx-auto max-w-7xl px-4 py-8">
+      <h1 className="mb-5 flex items-center gap-3 text-2xl font-bold sm:text-3xl">
+        <span className="h-7 w-1.5 rounded-full bg-brand-500" />
+        {q ? <>Resultados para “{q}”</> : 'Buscar'}
+      </h1>
 
-      <div className="my-3 flex flex-wrap gap-2">
+      <div className="mb-6 flex flex-wrap gap-2">
         <select className={field} value={type} onChange={(e) => set('type', e.target.value)}>
           <option value="">Todo</option><option value="movie">Películas</option><option value="tv">Series</option>
         </select>
@@ -64,12 +58,15 @@ export default function Search() {
         </select>
       </div>
 
+      {!q && <p className="text-sm text-zinc-500">Escribí en el buscador de arriba para encontrar películas y series.</p>}
       {res.loading && <p className="text-sm text-zinc-500">Buscando…</p>}
       {res.error && <p className="text-sm text-red-500">Error al buscar.</p>}
-      {q && !res.loading && !res.data?.results.length && <p className="text-sm text-zinc-500">Sin resultados.</p>}
+      {q && !res.loading && !res.error && !res.data?.results.length && (
+        <p className="text-sm text-zinc-500">Sin resultados.</p>
+      )}
 
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-        {res.data?.results.map((i) => <PosterCard key={`${i.media_type}-${i.id}`} item={i} />)}
+      <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+        {res.data?.results.map((i) => <PosterCard key={`${i.media_type}-${i.id}`} item={i} variant="grid" />)}
       </div>
     </main>
   );

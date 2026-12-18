@@ -35,7 +35,7 @@ export default function AuthPage() {
       <form onSubmit={submit} className="space-y-3">
         <input className={input} type="email" placeholder="Email" required value={email} onChange={(e) => setEmail(e.target.value)} />
         <input className={input} type="password" placeholder="Contraseña" minLength={6} required value={password} onChange={(e) => setPassword(e.target.value)} />
-        <button disabled={busy} className="w-full rounded-lg bg-red-600 py-2 font-medium text-white disabled:opacity-50">
+        <button disabled={busy} className="w-full rounded-lg bg-brand-500 py-2 font-medium text-white disabled:opacity-50">
           {isGuest || mode === 'up' ? 'Registrarse' : 'Entrar'}
         </button>
       </form>
